@@ -22,8 +22,32 @@ test("supports multiple sources, source pages, layouts, and auto-saving editors"
 });
 
 test("packages widget utilities before the content script", () => {
-  assert.equal(manifest.version, "0.8.0");
+  assert.equal(manifest.version, "0.10.0");
   assert.deepEqual(manifest.content_scripts[0].js, ["lib/widget-utils.js", "content/content.js"]);
+});
+
+test("shows only live ESPN games and keeps arrange controls above the widget border", () => {
+  assert.match(content, /game\.state === "in"/);
+  assert.match(content, /Only games currently in progress are shown/);
+  assert.match(content, /data-widget-action="hide"/);
+  assert.match(content, /\.ll-widget\.arrange \{[^}]*overflow: visible !important;[^}]*z-index: 10;/s);
+  assert.match(content, /\.ll-widget-tools \{[^}]*z-index: 100;/s);
+});
+
+test("ships GitHub update controls", () => {
+  assert.ok(manifest.permissions.includes("alarms"));
+  assert.ok(manifest.host_permissions.includes("https://api.github.com/*"));
+  for (const id of ["checkUpdate", "downloadUpdate", "updateStatus", "versionLabel"]) {
+    assert.match(popup, new RegExp(`id=["']${id}["']`));
+  }
+});
+
+test("ships ESPN schedule browsing and active Kalshi portfolio reconnection", () => {
+  for (const feature of ["espnGameBrowserMarkup", "loadEspnGameBrowser", "addEspnGame", "LIVELAYER_BROWSE_ESPN_GAMES", "LIVELAYER_CONNECT_KALSHI", "LIVELAYER_CAPTURE_KALSHI_NOW", "embeddedKalshiItems"]) {
+    assert.match(content, new RegExp(feature));
+  }
+  assert.ok(manifest.permissions.includes("scripting"));
+  assert.ok(manifest.host_permissions.includes("https://kalshi.com/*"));
 });
 
 test("supports multiple player cards and automatic Kalshi portfolio bet imports", () => {

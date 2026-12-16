@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ESPN_BROWSER_LEAGUES,
   espnApiUrl,
   kalshiApiUrl,
   kalshiEventApiUrl,
@@ -45,7 +46,7 @@ test("normalizes an ESPN scoreboard into selectable games", () => {
   const result = normalizeEspnScoreboard({ events: [{
     id: "123456789",
     name: "Away at Home",
-    status: { type: { shortDetail: "7:30 PM" } },
+    status: { type: { shortDetail: "2nd · 4:31", state: "in" } },
     competitions: [{ competitors: [
       { homeAway: "home", score: "20", team: { abbreviation: "HOM", displayName: "Home" } },
       { homeAway: "away", score: "18", team: { abbreviation: "AWY", displayName: "Away" } }
@@ -54,6 +55,14 @@ test("normalizes an ESPN scoreboard into selectable games", () => {
   assert.equal(result.kind, "scoreboard");
   assert.equal(result.choices[0].eventId, "123456789");
   assert.equal(result.choices[0].score, "AWY 18 · HOM 20");
+  assert.equal(result.choices[0].state, "in");
+});
+
+test("pins NFL and college football at the top of the ESPN game browser", () => {
+  assert.deepEqual(ESPN_BROWSER_LEAGUES.slice(0, 2).map((league) => league.key), ["nfl", "college-football"]);
+  assert.ok(ESPN_BROWSER_LEAGUES.some((league) => league.key === "nba"));
+  assert.ok(ESPN_BROWSER_LEAGUES.some((league) => league.key === "mlb"));
+  assert.ok(ESPN_BROWSER_LEAGUES.some((league) => league.key === "nhl"));
 });
 
 test("normalizes ESPN summary scores and win probability", () => {

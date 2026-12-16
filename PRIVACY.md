@@ -6,8 +6,11 @@ The extension makes these network requests:
 
 - ESPN game and scoreboard data from `https://site.api.espn.com/`
 - Public Kalshi market and event data from `https://external-api.kalshi.com/`
+- The latest public LiveLayer release from `https://api.github.com/repos/CoolBeanApps/LiveLayer/releases/latest`
 
 LiveLayer does not contain its own analytics, advertising, tracking pixel, remote script, account login, or private server. It does not place bets or trades. It does not request or store Kalshi credentials.
+
+The daily GitHub update request checks only the public release version and download link. It does not include saved source links, widgets, layouts, Kalshi snapshots, webpage contents, or browser history. No GitHub account or token is used.
 
 Because the extension draws over ordinary webpages, its content script is allowed to run on normal HTTP and HTTPS pages. The script does not read or transmit the page's form fields, passwords, cookies, messages, or video contents.
 

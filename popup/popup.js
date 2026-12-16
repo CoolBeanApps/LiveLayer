@@ -1,6 +1,10 @@
 const enabled = document.querySelector("#enabled");
 const open = document.querySelector("#open");
 const status = document.querySelector("#status");
+const checkUpdate = document.querySelector("#checkUpdate");
+const downloadUpdate = document.querySelector("#downloadUpdate");
+const updateStatus = document.querySelector("#updateStatus");
+const versionLabel = document.querySelector("#versionLabel");
 const STORAGE_KEY = "livelayerState";
 const DEFAULT_NUMBER_STYLE = { mode: "inherit", solidColor: "#ffffff", farColor: "#ff4d5e", nearColor: "#ffd54a", reachedColor: "#42df82" };
 const DEFAULT_SETTINGS = {
@@ -49,6 +53,46 @@ async function load() {
   if (!tab?.id) return;
   const response = await chrome.runtime.sendMessage({ type: "LIVELAYER_GET_ACTIVE_TAB", tabId: tab.id });
   enabled.checked = Boolean(response?.active);
+}
+
+function showUpdate(update) {
+  const installed = chrome.runtime.getManifest().version;
+  versionLabel.textContent = `Installed v${installed}`;
+  updateStatus.className = "";
+  downloadUpdate.hidden = true;
+  if (!update) {
+    updateStatus.textContent = "No update check has completed yet.";
+    return;
+  }
+  if (update.available) {
+    updateStatus.textContent = `Version ${update.latestVersion} is available.`;
+    updateStatus.classList.add("available");
+    downloadUpdate.hidden = false;
+    return;
+  }
+  if (update.setupPending) {
+    updateStatus.textContent = "GitHub updates are ready. Publish the first public release to activate them.";
+    return;
+  }
+  if (update.error) {
+    updateStatus.textContent = update.error;
+    updateStatus.classList.add("error");
+    return;
+  }
+  updateStatus.textContent = `LiveLayer is current at version ${installed}.`;
+}
+
+async function refreshUpdate(force = false) {
+  checkUpdate.disabled = true;
+  updateStatus.textContent = "Checking GitHub releases…";
+  const response = await chrome.runtime.sendMessage({ type: force ? "LIVELAYER_CHECK_UPDATE" : "LIVELAYER_GET_UPDATE_STATUS" });
+  let update = response?.status || null;
+  if (!force && (!update?.checkedAt || Date.now() - Number(update.checkedAt) > 24 * 60 * 60 * 1000)) {
+    const checked = await chrome.runtime.sendMessage({ type: "LIVELAYER_CHECK_UPDATE" });
+    update = checked?.status || update;
+  }
+  showUpdate(update);
+  checkUpdate.disabled = false;
 }
 
 function populateSettings(settings) {
@@ -145,4 +189,11 @@ open.addEventListener("click", async () => {
   }
 });
 
+checkUpdate.addEventListener("click", () => refreshUpdate(true));
+downloadUpdate.addEventListener("click", async () => {
+  await chrome.runtime.sendMessage({ type: "LIVELAYER_OPEN_UPDATE" });
+  window.close();
+});
+
 load();
+refreshUpdate(false);

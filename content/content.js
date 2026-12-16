@@ -59,6 +59,8 @@
   let editor = null;
   let editorSaveTimer = 0;
   let sourceEditor = null;
+  let espnBrowser = { date: localDateValue(), league: "all", loading: false, error: "", data: null };
+  let espnBrowserTimer = 0;
   let liveLayerFullscreenTarget = null;
   let liveLayerFullscreenStyles = null;
   let liveLayerFullscreenMedia = null;
@@ -80,25 +82,25 @@
     #ll-stage { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --ll-app-accent: #62d9ff; --ll-grid-opacity: .1; }
     #ll-stage.arranging::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--ll-grid-opacity); background-image: linear-gradient(color-mix(in srgb, var(--ll-app-accent) 75%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--ll-app-accent) 75%, transparent) 1px, transparent 1px); background-size: ${ARRANGE_GRID_SIZE}px ${ARRANGE_GRID_SIZE}px; }
     #ll-widgets { position: absolute; inset: 0; pointer-events: none; }
-    .ll-widget { position: absolute; min-width: 120px; max-width: 92vw; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; color: #fff; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; overflow: hidden; user-select: none; pointer-events: none; transition: border-color .15s, box-shadow .15s, width .16s, height .16s; }
-    .ll-widget-body { height: 100%; opacity: var(--ll-text-opacity, 1); }
+    .ll-widget { position: absolute; min-width: 120px; max-width: 92vw; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; color: #fff; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; overflow: hidden; user-select: none; pointer-events: none; transition: border-color .15s, box-shadow .15s, width .16s, height .16s; isolation: isolate; }
+    .ll-widget-body { height: 100%; opacity: var(--ll-text-opacity, 1); overflow: hidden; border-radius: inherit; }
     .ll-style-card { background: rgba(9,15,22,.88) !important; border-color: rgba(255,255,255,.16); border-radius: 14px; backdrop-filter: blur(10px); box-shadow: 0 12px 34px rgba(0,0,0,.32); }
     .ll-style-square { background: rgba(9,15,22,.9) !important; border-color: color-mix(in srgb, var(--ll-accent) 30%, transparent); border-radius: 14px; }
     .ll-style-square .ll-widget-body { display: grid; align-content: center; }
     .ll-style-scorebug { background: rgba(6,10,15,.94) !important; border: 1px solid rgba(255,255,255,.2); border-left: 5px solid var(--ll-accent); border-radius: 4px; }
     .ll-style-block { background: rgba(8,13,19,.92) !important; border-color: rgba(255,255,255,.13); border-radius: 2px; }
     .ll-style-marketChart { background: linear-gradient(160deg, rgba(7,16,20,.97), rgba(6,10,17,.95)) !important; border-color: color-mix(in srgb, var(--ll-chart-color, #42df82) 45%, transparent); border-radius: 10px; box-shadow: 0 12px 36px rgba(0,0,0,.38); }
-    .ll-widget.arrange { pointer-events: auto; cursor: move; border-color: var(--ll-app-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ll-app-accent) 24%, transparent); }
-    .ll-widget.arrange-focus { border-color: var(--ll-accent, #62d9ff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ll-accent, #62d9ff) 34%, transparent), 0 9px 30px rgba(0,0,0,.3); }
+    .ll-widget.arrange { pointer-events: auto; cursor: move; overflow: visible !important; z-index: 10; border-color: var(--ll-app-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ll-app-accent) 24%, transparent); }
+    .ll-widget.arrange-focus { z-index: 20; border-color: var(--ll-accent, #62d9ff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ll-accent, #62d9ff) 34%, transparent), 0 9px 30px rgba(0,0,0,.3); }
     .ll-widget.dragging { opacity: .86; }
-    .ll-widget-tools { display: none; position: absolute; right: -13px; top: -14px; gap: 5px; z-index: 2; }
+    .ll-widget-tools { display: none; position: absolute; right: -13px; top: -14px; gap: 5px; z-index: 100; pointer-events: auto; }
     .ll-widget.arrange .ll-widget-tools { display: flex; }
     .ll-resize-width, .ll-resize-height, .ll-resize-scale { display: none; position: absolute; background: var(--ll-app-accent); border: 2px solid #07131a; box-shadow: 0 2px 8px rgba(0,0,0,.45); pointer-events: auto; }
     .ll-widget.arrange .ll-resize-width, .ll-widget.arrange .ll-resize-height, .ll-widget.arrange .ll-resize-scale { display: block; }
     .ll-resize-width { right: -6px; top: 35%; width: 10px; height: 30%; min-height: 22px; border-radius: 7px; cursor: ew-resize; }
     .ll-resize-height { left: 35%; bottom: -6px; width: 30%; min-width: 22px; height: 10px; border-radius: 7px; cursor: ns-resize; }
     .ll-resize-scale { right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 4px; cursor: nwse-resize; }
-    .ll-tool-button { width: 26px; height: 26px; border: 1px solid rgba(255,255,255,.18); border-radius: 7px; background: #141a21; color: #fff; cursor: pointer; font: 700 13px/1 system-ui, sans-serif; display: grid; place-items: center; box-shadow: 0 5px 18px rgba(0,0,0,.28); }
+    .ll-tool-button { position: relative; z-index: 101; width: 26px; height: 26px; border: 2px solid #07131a; border-radius: 7px; background: #1b2530; color: #fff; cursor: pointer; pointer-events: auto; font: 800 13px/1 system-ui, sans-serif; display: grid; place-items: center; box-shadow: 0 5px 18px rgba(0,0,0,.55); }
     .ll-kicker { font-size: .66em; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 5px; }
     .ll-score-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: baseline; font-weight: 850; }
     .ll-score-row + .ll-score-row { margin-top: 2px; }
@@ -150,6 +152,14 @@
     .ll-space { justify-content: space-between; }
     .ll-source-nav { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: end; margin: 10px 0 4px; }
     .ll-add-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin: 12px 0 15px; }
+    .ll-game-browser { display: grid; gap: 9px; margin: 10px 0 15px; padding: 11px; border: 1px solid rgba(255,255,255,.11); border-radius: 12px; background: rgba(255,255,255,.035); }
+    .ll-game-browser-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 7px; align-items: end; }
+    .ll-game-league { margin-top: 4px; color: var(--ll-app-accent); font-size: 10px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+    .ll-game-list { display: grid; gap: 6px; }
+    .ll-game-card { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 9px; align-items: center; padding: 9px; border: 1px solid rgba(255,255,255,.09); border-radius: 9px; background: #121920; }
+    .ll-game-title { font-size: 11px; font-weight: 850; }
+    .ll-game-status { margin-top: 3px; color: #93a4b2; font-size: 9px; }
+    .ll-game-status.live { color: #62f0a1; font-weight: 850; }
     button.ll-button { appearance: none; border: 1px solid rgba(255,255,255,.13); background: #202833; color: #f7f9fc; border-radius: 9px; padding: 8px 10px; font: 750 12px/1.15 system-ui, sans-serif; cursor: pointer; }
     button.ll-button:hover { background: #2b3542; }
     button.ll-button.primary { background: var(--ll-app-accent); border-color: var(--ll-app-accent); color: #04131a; }
@@ -205,7 +215,7 @@
     .ll-divider { height: 1px; background: rgba(255,255,255,.08); margin: 4px 0; }
     .ll-toggle { display: flex; gap: 7px; align-items: center; color: #ccd6df; font-size: 12px; }
     .ll-toggle input { accent-color: var(--ll-app-accent); }
-    @media (max-width: 560px) { #ll-panel { right: 8px; bottom: 62px; max-height: calc(100vh - 74px); } #ll-gear { right: 8px; bottom: 8px; } .ll-checks { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { #ll-panel { right: 8px; bottom: 62px; max-height: calc(100vh - 74px); } #ll-gear { right: 8px; bottom: 8px; } .ll-checks { grid-template-columns: 1fr; } .ll-game-browser-controls { grid-template-columns: 1fr; } }
   `;
   shadow.append(style);
 
@@ -374,7 +384,8 @@
   }
 
   function kalshiItemLink(node) {
-    const anchor = node?.matches?.("a[href*='/markets/']") ? node : node?.querySelector?.("a[href*='/markets/']");
+    const selector = "a[href*='/markets/'], a[href*='/trade/'], a[href*='/event/']";
+    const anchor = node?.matches?.(selector) ? node : node?.querySelector?.(selector);
     if (!anchor?.href) return { href: "", ticker: "", label: "" };
     let ticker = "";
     try {
@@ -384,6 +395,49 @@
       ticker = "";
     }
     return { href: anchor.href, ticker, label: cleanVisibleLine(anchor.innerText || anchor.getAttribute("aria-label")) };
+  }
+
+  function kalshiCardForAnchor(anchor, root) {
+    const semantic = anchor.closest("tr, [role='row'], article, [data-testid*='position' i], [data-testid*='order' i], [data-testid*='fill' i], [data-testid*='trade' i]");
+    if (semantic) return semantic;
+    let candidate = anchor;
+    for (let depth = 0; depth < 6 && candidate?.parentElement && candidate !== root; depth += 1) {
+      candidate = candidate.parentElement;
+      const text = cleanVisibleLine(candidate.innerText);
+      const lineCount = uniqueLines((candidate.innerText || "").split("\n"), 30).length;
+      if (text.length >= 24 && text.length <= 1400 && lineCount >= 2 && lineCount <= 24) return candidate;
+    }
+    return anchor;
+  }
+
+  function embeddedKalshiItems(root) {
+    const items = [];
+    let visited = 0;
+    const walk = (value) => {
+      if (!value || typeof value !== "object" || visited > 60000 || items.length >= 40) return;
+      visited += 1;
+      if (!Array.isArray(value)) {
+        const ticker = cleanVisibleLine(value.market_ticker || value.marketTicker || value.ticker || "").toUpperCase();
+        const title = cleanVisibleLine(value.title || value.market_title || value.marketTitle || value.subtitle || value.yes_sub_title || "");
+        const positionKeys = ["position", "contracts", "quantity", "count", "market_exposure", "total_traded", "resting_orders_count", "fees_paid"];
+        const hasPositionData = positionKeys.some((key) => value[key] !== undefined) || value.side !== undefined || value.order_id !== undefined;
+        if (/^[A-Z0-9._-]{3,200}$/.test(ticker) && hasPositionData) {
+          const cells = uniqueLines([
+            title || ticker,
+            value.side ? `Side: ${value.side}` : "",
+            ...positionKeys.filter((key) => value[key] !== undefined).map((key) => `${key.replaceAll("_", " ")}: ${String(value[key])}`)
+          ], 10);
+          items.push({ key: stableKey(`embedded:${ticker}:${value.side || ""}`), title: title || ticker, cells, text: cells.join(" · "), href: "", ticker });
+        }
+      }
+      for (const child of Array.isArray(value) ? value : Object.values(value)) walk(child);
+    };
+    for (const script of root.querySelectorAll("script[type='application/json'], script#__NEXT_DATA__")) {
+      const raw = script.textContent || "";
+      if (!raw || raw.length > 2500000) continue;
+      try { walk(JSON.parse(raw)); } catch { /* Some application scripts are not JSON. */ }
+    }
+    return items;
   }
 
   function captureKalshiAccountPage() {
@@ -419,7 +473,7 @@
     }
 
     if (rows.length < 2) {
-      const cards = main.querySelectorAll("article, [data-testid*='position' i], [data-testid*='order' i], [data-testid*='fill' i], a[href*='/markets/']");
+      const cards = main.querySelectorAll("article, [data-testid*='position' i], [data-testid*='order' i], [data-testid*='fill' i], [data-testid*='trade' i]");
       for (const card of cards) {
         const lines = uniqueLines((card.innerText || "").split("\n"), 8);
         if (lines.length) {
@@ -430,6 +484,21 @@
         }
       }
     }
+
+    const marketAnchors = main.querySelectorAll("a[href*='/markets/'], a[href*='/trade/'], a[href*='/event/']");
+    for (const anchor of marketAnchors) {
+      const card = kalshiCardForAnchor(anchor, main);
+      const lines = uniqueLines((card.innerText || anchor.innerText || "").split("\n"), 16);
+      if (!lines.length) continue;
+      const market = kalshiItemLink(anchor);
+      const heading = cleanVisibleLine(card.querySelector?.("h1, h2, h3, h4, h5, h6")?.innerText);
+      const title = heading || market.label || lines[0] || market.ticker;
+      const line = lines.join(" · ");
+      rows.push(line);
+      items.push({ key: stableKey(market.href || `${market.ticker}|${line}`), title, cells: lines, text: line, href: market.href, ticker: market.ticker });
+    }
+
+    items.push(...embeddedKalshiItems(document));
 
     const summaryLines = uniqueLines(summary, 10);
     let rowLines = uniqueLines(rows, 40);
@@ -446,6 +515,12 @@
       rows: rowLines,
       headers,
       items: [...new Map(items.map((item) => [item.key, item])).values()].slice(0, 40),
+      diagnostics: {
+        visibleLines: pageLines.length,
+        tableRows: rowNodes.length,
+        marketLinks: marketAnchors.length,
+        pageTitle: document.title
+      },
       capturedAt: Date.now()
     };
   }
@@ -479,6 +554,15 @@
 
   function id() {
     return globalThis.crypto?.randomUUID?.() || `ll-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  function localDateValue(offsetDays = 0) {
+    const date = new Date();
+    date.setDate(date.getDate() + offsetDays);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
   }
 
   function clamp(value, min, max) {
@@ -930,7 +1014,7 @@
           : widget.type === "kalshiAccount"
             ? kalshiAccountMarkup(widget, record)
             : textMarkup(widget);
-      element.innerHTML = `<div class="ll-widget-tools"><button class="ll-tool-button" data-widget-action="edit" title="Edit">✎</button><button class="ll-tool-button" data-widget-action="remove" title="Remove">×</button></div><div class="ll-widget-body">${body}</div><div class="ll-resize-width" data-resize="width" title="Drag to change width"></div><div class="ll-resize-height" data-resize="height" title="Drag to change height"></div><div class="ll-resize-scale" data-resize="scale" title="Drag to scale widget"></div>`;
+      element.innerHTML = `<div class="ll-widget-tools"><button class="ll-tool-button" data-widget-action="hide" title="Minimize widget" aria-label="Minimize widget">−</button><button class="ll-tool-button" data-widget-action="edit" title="Edit widget" aria-label="Edit widget">✎</button><button class="ll-tool-button" data-widget-action="remove" title="Delete widget" aria-label="Delete widget">×</button></div><div class="ll-widget-body">${body}</div><div class="ll-resize-width" data-resize="width" title="Drag to change width"></div><div class="ll-resize-height" data-resize="height" title="Drag to change height"></div><div class="ll-resize-scale" data-resize="scale" title="Drag to scale widget"></div>`;
       widgetsRoot.append(element);
       animateWidgetNumbers(element);
     }
@@ -986,7 +1070,7 @@
   }
 
   function sourceInputDetails(type) {
-    if (type === "espn") return { title: "ESPN game", helper: "Paste a specific ESPN game or scoreboard URL.", placeholder: "https://www.espn.com/nfl/game/_/gameId/..." };
+    if (type === "espn") return { title: "ESPN game", helper: "Use the game browser above. Pasting a link is available as a fallback.", placeholder: "https://www.espn.com/nfl/game/_/gameId/..." };
     if (type === "kalshi") return { title: "Kalshi market or game", helper: "Paste an individual market URL, a sports game/event URL, or its ticker. Game links are split into separate market stats.", placeholder: "https://kalshi.com/markets/..." };
     return { title: "Kalshi account", helper: "Paste your portfolio, positions, orders, fills, or history page URL.", placeholder: "https://kalshi.com/account/..." };
   }
@@ -1030,13 +1114,20 @@
       ? `<div class="ll-field"><label>Choose the game</label><select class="ll-input" name="eventChoice"><option value="">Select a game</option>${choices.map((choice) => `<option value="${escapeHtml(choice.eventId)}" ${choice.eventId === selectedEvent ? "selected" : ""}>${escapeHtml(`${choice.title} | ${choice.status}${choice.score ? ` | ${choice.score}` : ""}`)}</option>`).join("")}</select></div>`
       : "";
     const message = editing?.message ? `<div class="ll-preview ${editing.error ? "error" : ""}">${escapeHtml(editing.message)}</div>` : "";
+    const liveRecord = existing ? sourceLive.get(existing.id) : null;
+    const accountData = type === "kalshiAccount" ? liveRecord?.data : null;
+    const accountStatus = type !== "kalshiAccount" || editing?.message ? "" : liveRecord?.error
+      ? `<div class="ll-preview error">${escapeHtml(liveRecord.error)}</div>`
+      : accountData?.connected
+        ? `<div class="ll-preview">Connected. ${escapeHtml(accountData.items?.length || 0)} bet or order widget${accountData.items?.length === 1 ? "" : "s"} detected.${accountData.items?.length ? "" : ` Kalshi is open, but no portfolio rows are visible yet (${escapeHtml(accountData.diagnostics?.visibleLines || 0)} text lines scanned).`}</div>`
+        : `<div class="ll-preview error">Not connected. Open this portfolio page, log in, and click Check connection.</div>`;
     return `<form class="ll-source-box" data-source-id="${escapeHtml(source.id)}" data-source-type="${escapeHtml(type)}">
       <div class="ll-row ll-space"><div><div class="ll-source-box-title">${escapeHtml(source.name || source.connectedLabel || details.title)}</div><div class="ll-source-type">${escapeHtml(details.title)}</div></div>${existing ? `<button type="button" class="ll-button ll-icon danger" data-action="remove-source" data-source-id="${escapeHtml(existing.id)}" title="Remove source">×</button>` : ""}</div>
       <div class="ll-note">${escapeHtml(details.helper)}</div>
       <input class="ll-input" name="sourceName" value="${escapeHtml(source.name || "")}" placeholder="Display name, for example Miami vs. LV">
       <input class="ll-input" name="sourceInput" value="${escapeHtml(source.input || "")}" placeholder="${escapeHtml(details.placeholder)}">
-      ${choiceMarkup}${message}
-      <div class="ll-row"><button type="button" class="ll-button" data-action="check-source" data-source-id="${escapeHtml(source.id)}">${type === "kalshiAccount" ? "Check connection" : "Check link"}</button>${type === "kalshiAccount" ? `<button type="button" class="ll-button" data-action="open-kalshi-page" data-source-id="${escapeHtml(source.id)}">Open tab</button>` : ""}<button type="button" class="ll-button primary" data-action="save-source" data-source-id="${escapeHtml(source.id)}">Save source</button></div>
+      ${choiceMarkup}${message}${accountStatus}
+      <div class="ll-row"><button type="button" class="ll-button" data-action="check-source" data-source-id="${escapeHtml(source.id)}">${type === "kalshiAccount" ? "Check connection" : "Check link"}</button>${type === "kalshiAccount" ? `<button type="button" class="ll-button" data-action="open-kalshi-page" data-source-id="${escapeHtml(source.id)}">Open tab</button>` : ""}<button type="button" class="ll-button primary" data-action="save-source" data-source-id="${escapeHtml(source.id)}">${type === "kalshiAccount" ? "Connect portfolio" : "Save source"}</button></div>
     </form>`;
   }
 
@@ -1169,10 +1260,75 @@
     }));
   }
 
+  function espnGameBrowserMarkup() {
+    const leagues = espnBrowser.data?.leagues || [];
+    const leagueOptions = [`<option value="all" ${espnBrowser.league === "all" ? "selected" : ""}>All sports</option>`, ...leagues.map((league) => `<option value="${escapeHtml(league.key)}" ${espnBrowser.league === league.key ? "selected" : ""}>${escapeHtml(league.label)}</option>`)].join("");
+    const visibleLeagues = espnBrowser.league === "all" ? leagues : leagues.filter((league) => league.key === espnBrowser.league);
+    const sections = visibleLeagues.filter((league) => league.games?.some((game) => game.state === "in")).map((league) => {
+      const games = league.games.filter((game) => game.state === "in").sort((left, right) => String(left.startTime).localeCompare(String(right.startTime)));
+      const cards = games.map((game) => {
+        const alreadyAdded = state.sources.some((source) => source.type === "espn" && source.meta?.eventId === game.eventId && source.meta?.league === league.league);
+        const detail = ["LIVE", game.status, game.score].filter(Boolean).join(" · ");
+        return `<div class="ll-game-card"><div><div class="ll-game-title">${escapeHtml(game.title)}</div><div class="ll-game-status live">${escapeHtml(detail)}</div></div><button class="ll-button ${alreadyAdded ? "active" : "primary"}" data-action="add-espn-game" data-event-id="${escapeHtml(game.eventId)}" data-sport="${escapeHtml(league.sport)}" data-league="${escapeHtml(league.league)}" data-web-slug="${escapeHtml(league.webSlug)}" data-title="${escapeHtml(game.title)}" ${alreadyAdded ? "disabled" : ""}>${alreadyAdded ? "Added" : "Add"}</button></div>`;
+      }).join("");
+      return `<div class="ll-game-league">${escapeHtml(league.label)}</div><div class="ll-game-list">${cards}</div>`;
+    }).join("");
+    const body = espnBrowser.loading
+      ? `<div class="ll-empty">Loading ESPN games…</div>`
+      : espnBrowser.error
+        ? `<div class="ll-preview error">${escapeHtml(espnBrowser.error)}</div>`
+        : sections || `<div class="ll-empty">No live games right now for this league. Finished and upcoming games are intentionally hidden.</div>`;
+    return `<div class="ll-game-browser"><div class="ll-row ll-space"><div><div class="ll-source-box-title">Live ESPN games</div><div class="ll-note">Only games currently in progress are shown. NFL and college football stay at the top of All sports.</div></div></div><div class="ll-game-browser-controls"><div class="ll-field"><label>League</label><select class="ll-input" name="espnBrowseLeague">${leagueOptions}</select></div><button class="ll-button" data-action="refresh-espn-games">Refresh</button></div>${body}</div>`;
+  }
+
+  async function loadEspnGameBrowser(force = false) {
+    if (espnBrowser.loading || (!force && espnBrowser.data?.date === espnBrowser.date)) return;
+    espnBrowser.loading = true;
+    espnBrowser.error = "";
+    renderPanel();
+    try {
+      const response = await chrome.runtime.sendMessage({ type: "LIVELAYER_BROWSE_ESPN_GAMES", date: espnBrowser.date.replaceAll("-", "") });
+      if (!response?.ok) throw new Error(response?.error || "ESPN games could not be loaded.");
+      espnBrowser.data = { ...response.data, date: espnBrowser.date };
+    } catch (error) {
+      espnBrowser.error = error?.message || "ESPN games could not be loaded.";
+    } finally {
+      espnBrowser.loading = false;
+      if (panelOpen && panelPage === "links") renderPanel();
+    }
+  }
+
+  async function addEspnGame(button) {
+    const eventId = String(button.dataset.eventId || "");
+    const sport = String(button.dataset.sport || "");
+    const league = String(button.dataset.league || "");
+    if (!eventId || !sport || !league) return;
+    const existing = state.sources.find((source) => source.type === "espn" && source.meta?.eventId === eventId && source.meta?.league === league);
+    if (existing) {
+      state.ui.selectedSourceId = existing.id;
+      panelPage = "widgets";
+      render();
+      return;
+    }
+    const title = String(button.dataset.title || "ESPN game");
+    const source = newSource("espn");
+    source.name = title;
+    source.connectedLabel = title;
+    source.input = `https://www.espn.com/${encodeURIComponent(button.dataset.webSlug || league)}/game/_/gameId/${encodeURIComponent(eventId)}`;
+    source.meta = { sport, league, eventId, date: espnBrowser.date.replaceAll("-", "") };
+    state.sources.push(source);
+    state.ui.selectedSourceId = source.id;
+    await saveState();
+    panelPage = "widgets";
+    render();
+    showToast(`${title} added. Choose the stats you want to show.`);
+    tick(true);
+  }
+
   function linksPageMarkup() {
     const saved = state.sources.map(sourceBoxMarkup).join("");
     const draft = sourceEditor?.isNew ? sourceBoxMarkup(sourceEditor.source) : "";
-    return `<div class="ll-page-title">Links</div><div class="ll-page-subtitle">Add as many games and markets as you need. Kalshi accepts portfolio pages, individual markets, and sports game/event links.</div><div class="ll-add-grid"><button class="ll-button" data-action="add-source" data-source-type="espn">Add ESPN game</button><button class="ll-button" data-action="add-source" data-source-type="kalshi">Add Kalshi market or game</button><button class="ll-button" data-action="add-source" data-source-type="kalshiAccount">Add Kalshi portfolio</button></div>${draft}${saved || (!draft ? '<div class="ll-empty">Add a source above.</div>' : "")}`;
+    return `<div class="ll-page-title">Sources</div><div class="ll-page-subtitle">Browse ESPN's current schedule, connect a logged-in Kalshi portfolio, or add a public Kalshi market.</div>${espnGameBrowserMarkup()}<div class="ll-add-grid"><button class="ll-button" data-action="add-source" data-source-type="kalshi">Add Kalshi market or game</button><button class="ll-button" data-action="add-source" data-source-type="kalshiAccount">Connect Kalshi portfolio</button><button class="ll-button" data-action="add-source" data-source-type="espn">Paste ESPN link instead</button></div>${draft}${saved || (!draft ? '<div class="ll-empty">Add a source above.</div>' : "")}`;
   }
 
   function layoutsPageMarkup() {
@@ -1512,6 +1668,11 @@
     sourceEditor = currentEditor;
     renderPanel();
     try {
+      let kalshiConnection = null;
+      if (source.type === "kalshiAccount") {
+        kalshiConnection = await chrome.runtime.sendMessage({ type: "LIVELAYER_CONNECT_KALSHI", url: source.input });
+        if (kalshiConnection?.ok === false && kalshiConnection?.tabCount) throw new Error(kalshiConnection.error || "The open Kalshi tab could not be read.");
+      }
       const response = await chrome.runtime.sendMessage({ type: "LIVELAYER_FETCH_WIDGET", widget: { type: source.type, sourceInput: source.input, sourceMeta: source.meta || {} } });
       if (sourceEditor !== currentEditor) return { ok: false, canceled: true };
       if (!response?.ok) throw new Error(response?.error || "The source could not be loaded.");
@@ -1538,8 +1699,10 @@
         currentEditor.source.meta = response.data.source;
         currentEditor.source.connectedLabel = response.data.title || "Kalshi account";
         currentEditor.message = response.data.connected
-          ? `Connected to ${response.data.title || "the open Kalshi account page"}.`
-          : "Link accepted. Open that Kalshi page in another tab and stay logged in for live updates.";
+          ? `Connected to ${response.data.title || "the open Kalshi account page"}. Found ${response.data.items?.length || 0} visible bet or order row${response.data.items?.length === 1 ? "" : "s"}.`
+          : kalshiConnection?.tabCount
+            ? "The Kalshi tab is open, but no portfolio snapshot was received. Reload that tab once, stay logged in, and check again."
+            : "Link accepted. Open that Kalshi page in another tab and stay logged in for live updates.";
       }
       const previousRecord = sourceLive.get(source.id) || {};
       sourceLive.set(source.id, { data: response.data, history: appendKalshiHistory(previousRecord.history, response.data), error: "", updatedAt: Date.now(), nextDue: 0 });
@@ -1605,7 +1768,7 @@
     if (!button) return;
     const action = button.dataset.action;
     if (action === "close-panel") { panelOpen = false; editor = null; sourceEditor = null; panelPage = "widgets"; render(); return; }
-    if (action === "open-links") { editor = null; sourceEditor = null; panelPage = "links"; render(); return; }
+    if (action === "open-links") { editor = null; sourceEditor = null; panelPage = "links"; render(); loadEspnGameBrowser(false); return; }
     if (action === "open-layouts") { editor = null; sourceEditor = null; panelPage = "layouts"; render(); return; }
     if (action === "back-widgets") { editor = null; sourceEditor = null; panelPage = "widgets"; render(); return; }
     if (action === "add-source") {
@@ -1613,6 +1776,8 @@
       renderPanel();
       return;
     }
+    if (action === "refresh-espn-games") { await loadEspnGameBrowser(true); return; }
+    if (action === "add-espn-game") { await addEspnGame(button); return; }
     if (action === "save-layout") {
       const nameInput = stage.querySelector("#ll-layout-name");
       const name = String(nameInput?.value || "").trim() || `Layout ${state.layouts.length + 1}`;
@@ -1781,6 +1946,17 @@
       renderPanel();
       return;
     }
+    if (event.target.name === "espnBrowseLeague") {
+      espnBrowser.league = event.target.value || "all";
+      renderPanel();
+      return;
+    }
+    if (event.target.name === "espnBrowseDate") {
+      espnBrowser.date = event.target.value || localDateValue();
+      clearTimeout(espnBrowserTimer);
+      espnBrowserTimer = setTimeout(() => loadEspnGameBrowser(true), 180);
+      return;
+    }
     if (event.target.name === "backgroundOpacity") {
       const label = stage.querySelector("#ll-opacity-label");
       if (label) label.textContent = event.target.value;
@@ -1876,6 +2052,16 @@
     event.stopPropagation();
     const element = button.closest(".ll-widget");
     const widgetId = element?.dataset.widgetId;
+    if (button.dataset.widgetAction === "hide") {
+      const widget = state.widgets.find((item) => item.id === widgetId);
+      if (widget) {
+        widget.visible = false;
+        if (arrangeFocusId === widget.id) arrangeFocusId = "";
+        await saveState();
+        render();
+      }
+      return;
+    }
     if (button.dataset.widgetAction === "remove") await removeWidget(widgetId);
     if (button.dataset.widgetAction === "edit") {
       const widget = state.widgets.find((item) => item.id === widgetId);
@@ -1981,7 +2167,19 @@
     tick(true);
   });
 
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "LIVELAYER_CAPTURE_KALSHI_NOW") {
+      (async () => {
+        const snapshot = captureKalshiAccountPage();
+        if (!snapshot) {
+          sendResponse({ ok: false, error: "This tab is not a Kalshi portfolio or account page." });
+          return;
+        }
+        await publishKalshiSnapshot(true);
+        sendResponse({ ok: true, snapshot });
+      })().catch((error) => sendResponse({ ok: false, error: error?.message || "The Kalshi page could not be captured." }));
+      return true;
+    }
     if (message?.type === "LIVELAYER_TAB_ACTIVE") {
       activeForTab = Boolean(message.active);
       if (activeForTab) {
@@ -2015,6 +2213,7 @@
       saveState();
       render();
     }
+    return false;
   });
 
   document.addEventListener("fullscreenchange", () => {

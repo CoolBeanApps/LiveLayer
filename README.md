@@ -2,11 +2,14 @@
 
 LiveLayer is a Chrome and Brave extension that puts transparent, movable ESPN and Kalshi information over webpage video.
 
-## Version 0.8.0 highlights
+## Version 0.10.0 highlights
 
 - Visible overlays are enabled on one browser tab at a time
 - Separate Widgets, Links, and Widget Editor pages
-- Direct ESPN, Kalshi market or sports-event, and Kalshi portfolio link fields
+- Built-in ESPN browser showing only games currently in progress
+- NFL and college football pinned at the top of the All sports schedule
+- One-click ESPN game sources with no copied ESPN URL required
+- Direct Kalshi market, sports-event, and portfolio link fields
 - Granular ESPN score, game, team, and player-stat widgets
 - Every ESPN team and player statistic returned for the selected game can become its own widget
 - Every visible Kalshi position or order can become its own widget
@@ -37,6 +40,11 @@ LiveLayer is a Chrome and Brave extension that puts transparent, movable ESPN an
 - A connected Kalshi portfolio automatically creates and arranges one editable widget per visible bet
 - Player props are automatically matched to connected ESPN players, stat categories, units, and targets when the wording is clear
 - Saved `/portfolio` links continue working when Kalshi redirects to positions, orders, or another account subpage
+- Existing Kalshi portfolio tabs reconnect automatically, including tabs opened before the extension was loaded
+- Kalshi connection diagnostics report whether the page is logged in, how many visible rows were scanned, and how many bets were detected
+- Arrange-mode minimize, edit, and delete controls stay above the widget border while resizing
+- Automatic daily GitHub Release checks with an `UP` toolbar badge and download button
+- GitHub Actions release workflow for tested ZIP builds
 
 ## Install in Brave or Chrome
 
@@ -56,15 +64,17 @@ LiveLayer is a Chrome and Brave extension that puts transparent, movable ESPN an
 
 Enabling a new tab disables the previously enabled tab. Your saved links, widgets, and layouts remain available when you move LiveLayer to another tab.
 
-## Add source links
+## Add sources
 
 1. Open LiveLayer with the **LL** button.
 2. Choose **Links**, immediately to the left of **Full screen**.
-3. Choose **Add ESPN game**, **Add Kalshi market or game**, or **Add Kalshi portfolio**.
-4. Give the source a short display name, paste the link, then check and save it.
-5. Repeat for every game or market you want to follow.
+3. In **Live ESPN games**, select a league. Only games currently in progress are displayed.
+4. Choose **Add** beside any game. Repeat to follow several games at once.
+5. For Kalshi, choose **Add Kalshi market or game** or **Connect Kalshi portfolio**.
 
-For a Kalshi account page, paste the portfolio URL and save it. LiveLayer opens the page automatically when it is not already connected. Log in if needed and leave that page open. LiveLayer can only use account information visibly rendered in that open tab.
+Pasting an ESPN URL remains available as a fallback, but it is no longer the main ESPN setup flow.
+
+For a Kalshi account page, paste the portfolio URL and choose **Connect portfolio**. LiveLayer looks for an existing matching tab and reconnects its reader automatically. If no tab is open, it opens one. Log in if needed and leave that page open. The connection panel reports how many visible bets or orders were detected. LiveLayer can only use account information visibly rendered in that open tab.
 
 ## Choose widgets
 
@@ -145,7 +155,7 @@ Bad CSS can hide or move a widget. If that happens, reopen its gear from the Wid
 
 Enabling a widget immediately turns on Arrange mode and places the new widget in the next open grid position, first to the right of the previous widget and then below it. The 10%-opacity grid and widget boxes remain visible until you choose **Done**.
 
-Drag a widget to move it. Movement snaps to the grid. Drag the right-edge handle to change width, the bottom-edge handle to change height, or the bottom-right handle to scale the layer and text together. Fixed block sizes are grid-aligned. Use the pencil to edit it or the X in the top-right corner to delete it immediately.
+Drag a widget to move it. Movement snaps to the grid. Drag the right-edge handle to change width, the bottom-edge handle to change height, or the bottom-right handle to scale the layer and text together. Fixed block sizes are grid-aligned. The top-right controls remain above the border while resizing. Use the minus to minimize, the pencil to edit, or the X to delete the widget immediately.
 
 Automatic placement prevents overlap while open screen space remains. If more widgets are enabled than can physically fit in the viewport, LiveLayer uses the position with the least overlap and leaves manual resizing available.
 
@@ -166,6 +176,14 @@ Half-second polling is aggressive. ESPN, Kalshi, or the browser may rate-limit i
 - `Alt + Shift + L`: Open controls on the enabled tab
 - `Alt + Shift + O`: Hide or show overlays on the enabled tab
 
+## Updates
+
+LiveLayer checks the public `CoolBeanApps/LiveLayer` GitHub Releases page once per day. When a newer release exists, the extension badge shows `UP`. Open the toolbar popup and choose **Download update**.
+
+An extension loaded through **Load unpacked** cannot silently replace its own files. Extract the downloaded ZIP over the previous extension folder, open `chrome://extensions` or `brave://extensions`, and choose **Reload**.
+
+The included `.github/workflows/release.yml` workflow tests tagged releases and publishes `LiveLayer-Sports-Overlay.zip`. See `GITHUB-SETUP.md` for the first repository push. Completely automatic Chrome installation requires Chrome Web Store distribution or a managed enterprise installation.
+
 ## Important limitations
 
 - ESPN's site endpoint is not a guaranteed public developer contract and may change.
@@ -173,9 +191,11 @@ Half-second polling is aggressive. ESPN, Kalshi, or the browser may rate-limit i
 - A Kalshi chart stores up to 60 live samples while the source is active. It does not claim to be full historical exchange data.
 - Personal Kalshi data comes from visible text in an open, logged-in Kalshi page. The extension does not use or store private API credentials.
 - Pasting a private portfolio URL cannot authenticate the extension. The corresponding Kalshi tab must be open and logged in, and only bets currently rendered by Kalshi can be imported.
+- Kalshi's official private portfolio API requires signed API credentials. Link-only mode deliberately avoids requesting or storing those credentials.
 - If an automatic sell, resting order, fill, or position is visible on the connected page, LiveLayer can capture it. If Kalshi does not render it there, LiveLayer cannot retrieve it from the link alone.
 - Browser-owned pages, picture-in-picture windows, casting targets, protected native video surfaces, and operating-system-native fullscreen cannot be covered by normal webpage HTML.
 - A 0.5-second option does not force the underlying source to publish data that quickly.
+- The GitHub update checker sends only a standard unauthenticated request for the latest public release. It does not send saved sources, widgets, Kalshi information, or browsing data.
 
 ## Development check
 

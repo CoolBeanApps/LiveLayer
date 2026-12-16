@@ -1,4 +1,5 @@
 import {
+  ESPN_BROWSER_LEAGUES,
   espnApiUrl,
   kalshiApiUrl,
   kalshiEventApiUrl,
@@ -10,10 +11,13 @@ import {
   parseKalshiAccountPage,
   parseKalshiTicker
 } from "./lib/sources.js";
+import { GITHUB_RELEASE_API, GITHUB_RELEASE_PAGE, releaseStatus } from "./lib/update-utils.js";
 
 const STORAGE_KEY = "livelayerState";
 const KALSHI_SNAPSHOTS_KEY = "livelayerKalshiSnapshots";
 const ACTIVE_TAB_KEY = "livelayerActiveTabId";
+const UPDATE_STATUS_KEY = "livelayerUpdateStatus";
+const UPDATE_ALARM = "livelayer-github-update";
 const DEFAULT_STATE = {
   enabled: true,
   controlsVisible: true,
@@ -51,12 +55,95 @@ async function fetchJson(url) {
   }
 }
 
+async function setUpdateBadge(available) {
+  if (!chrome.action?.setBadgeText) return;
+  await chrome.action.setBadgeText({ text: available ? "UP" : "" });
+  if (available && chrome.action.setBadgeBackgroundColor) await chrome.action.setBadgeBackgroundColor({ color: "#2f9e65" });
+}
+
+async function checkForGitHubUpdate() {
+  const installedVersion = chrome.runtime.getManifest().version;
+  try {
+    const response = await fetch(GITHUB_RELEASE_API, {
+      cache: "no-store",
+      headers: { Accept: "application/vnd.github+json" }
+    });
+    if (!response.ok) {
+      if (response.status === 404) {
+        const status = {
+          repository: "CoolBeanApps/LiveLayer",
+          installedVersion,
+          latestVersion: "",
+          available: false,
+          setupPending: true,
+          releaseUrl: GITHUB_RELEASE_PAGE,
+          downloadUrl: GITHUB_RELEASE_PAGE,
+          checkedAt: Date.now(),
+          error: ""
+        };
+        await chrome.storage.local.set({ [UPDATE_STATUS_KEY]: status });
+        await setUpdateBadge(false);
+        return status;
+      }
+      throw new Error(`GitHub returned HTTP ${response.status}.`);
+    }
+    const status = releaseStatus(await response.json(), installedVersion);
+    await chrome.storage.local.set({ [UPDATE_STATUS_KEY]: status });
+    await setUpdateBadge(status.available);
+    return status;
+  } catch (error) {
+    const status = {
+      repository: "CoolBeanApps/LiveLayer",
+      installedVersion,
+      latestVersion: "",
+      available: false,
+      setupPending: false,
+      releaseUrl: GITHUB_RELEASE_PAGE,
+      downloadUrl: GITHUB_RELEASE_PAGE,
+      checkedAt: Date.now(),
+      error: error?.message || "The GitHub release could not be checked."
+    };
+    await chrome.storage.local.set({ [UPDATE_STATUS_KEY]: status });
+    await setUpdateBadge(false);
+    return status;
+  }
+}
+
+async function scheduleUpdateChecks() {
+  if (!chrome.alarms?.create) return;
+  await chrome.alarms.create(UPDATE_ALARM, { delayInMinutes: 5, periodInMinutes: 24 * 60 });
+}
+
 async function fetchEspn(widget) {
   const source = parseEspnInput(widget.sourceInput, widget.sourceMeta || {});
   const data = await fetchJson(espnApiUrl(source));
   return source.eventId
     ? normalizeEspnSummary(data, source)
     : normalizeEspnScoreboard(data, source);
+}
+
+async function browseEspnGames(date = "") {
+  const results = await Promise.all(ESPN_BROWSER_LEAGUES.map(async (leagueInfo) => {
+    const source = {
+      sport: leagueInfo.sport,
+      league: leagueInfo.league,
+      date: String(date || "").replace(/\D/g, "").slice(0, 8),
+      input: `ESPN ${leagueInfo.label}`
+    };
+    try {
+      const data = await fetchJson(espnApiUrl(source));
+      const scoreboard = normalizeEspnScoreboard(data, source);
+      return { ...leagueInfo, games: scoreboard.choices.filter((game) => game.state === "in"), error: "" };
+    } catch (error) {
+      return { ...leagueInfo, games: [], error: error?.message || "Schedule unavailable." };
+    }
+  }));
+  return {
+    kind: "espnBrowser",
+    date: String(date || ""),
+    leagues: results,
+    gameCount: results.reduce((total, league) => total + league.games.length, 0)
+  };
 }
 
 async function fetchKalshi(widget) {
@@ -138,6 +225,35 @@ async function fetchKalshiAccount(widget) {
   return { kind: "account", connected: true, source, ...snapshot };
 }
 
+async function requestKalshiCapture(input) {
+  const source = parseKalshiAccountPage(input);
+  const tabs = await chrome.tabs.query({ url: ["https://kalshi.com/*", "https://*.kalshi.com/*"] });
+  const matches = tabs.filter((tab) => tab?.id && sameKalshiAccountScope(tab.url, source.url));
+  if (!matches.length) return { ok: true, connected: false, tabCount: 0, message: "No matching Kalshi portfolio tab is open." };
+
+  let captured = null;
+  let lastError = "";
+  for (const tab of matches) {
+    try {
+      let response;
+      try {
+        response = await chrome.tabs.sendMessage(tab.id, { type: "LIVELAYER_CAPTURE_KALSHI_NOW" });
+      } catch {
+        if (!chrome.scripting?.executeScript) throw new Error("Reload the Kalshi tab once so LiveLayer can connect to it.");
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["lib/widget-utils.js", "content/content.js"] });
+        response = await chrome.tabs.sendMessage(tab.id, { type: "LIVELAYER_CAPTURE_KALSHI_NOW" });
+      }
+      if (response?.snapshot) captured = await saveKalshiSnapshot(response.snapshot);
+      if (captured) break;
+    } catch (error) {
+      lastError = error?.message || "The Kalshi tab could not be read.";
+    }
+  }
+  return captured
+    ? { ok: true, connected: true, tabCount: matches.length, itemCount: captured.items?.length || 0, snapshot: captured }
+    : { ok: false, connected: false, tabCount: matches.length, error: lastError || "Kalshi is open, but LiveLayer could not read the portfolio page." };
+}
+
 async function activeOverlayTabId() {
   const stored = await chrome.storage.session.get(ACTIVE_TAB_KEY);
   return Number(stored[ACTIVE_TAB_KEY]) || 0;
@@ -170,9 +286,43 @@ async function setActiveOverlayTab(tabId, active) {
 chrome.runtime.onInstalled.addListener(async () => {
   const stored = await chrome.storage.local.get(STORAGE_KEY);
   if (!stored[STORAGE_KEY]) await chrome.storage.local.set({ [STORAGE_KEY]: DEFAULT_STATE });
+  await scheduleUpdateChecks();
+  await checkForGitHubUpdate();
+});
+
+chrome.runtime.onStartup?.addListener(() => {
+  scheduleUpdateChecks();
+  checkForGitHubUpdate();
+});
+
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm?.name === UPDATE_ALARM) checkForGitHubUpdate();
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "LIVELAYER_GET_UPDATE_STATUS") {
+    (async () => {
+      const stored = await chrome.storage.local.get(UPDATE_STATUS_KEY);
+      sendResponse({ ok: true, status: stored[UPDATE_STATUS_KEY] || null });
+    })();
+    return true;
+  }
+
+  if (message?.type === "LIVELAYER_CHECK_UPDATE") {
+    checkForGitHubUpdate().then((status) => sendResponse({ ok: true, status }));
+    return true;
+  }
+
+  if (message?.type === "LIVELAYER_OPEN_UPDATE") {
+    (async () => {
+      const stored = await chrome.storage.local.get(UPDATE_STATUS_KEY);
+      const update = stored[UPDATE_STATUS_KEY];
+      await chrome.tabs.create({ url: update?.available ? update.downloadUrl || update.releaseUrl : GITHUB_RELEASE_PAGE });
+      sendResponse({ ok: true });
+    })();
+    return true;
+  }
+
   if (message?.type === "LIVELAYER_GET_TAB_STATUS") {
     (async () => {
       const activeTabId = await activeOverlayTabId();
@@ -222,6 +372,28 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ ok: true });
       } catch (error) {
         sendResponse({ ok: false, error: error?.message || "The Kalshi page could not be opened." });
+      }
+    })();
+    return true;
+  }
+
+  if (message?.type === "LIVELAYER_CONNECT_KALSHI") {
+    (async () => {
+      try {
+        sendResponse(await requestKalshiCapture(message.url));
+      } catch (error) {
+        sendResponse({ ok: false, connected: false, error: error?.message || "The Kalshi portfolio could not be connected." });
+      }
+    })();
+    return true;
+  }
+
+  if (message?.type === "LIVELAYER_BROWSE_ESPN_GAMES") {
+    (async () => {
+      try {
+        sendResponse({ ok: true, data: await browseEspnGames(message.date) });
+      } catch (error) {
+        sendResponse({ ok: false, error: error?.message || "ESPN games could not be loaded." });
       }
     })();
     return true;

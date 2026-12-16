@@ -44,6 +44,12 @@
           <label><span>Target reached</span><input id="reachedColor" type="color"></label>
         </div>
       </section>
+      <section class="updates">
+        <div class="section-head"><div><h2>Updates</h2><p id="versionLabel">Installed version</p></div><button id="checkUpdate" class="text-button" type="button">Check now</button></div>
+        <p id="updateStatus" aria-live="polite">Checking GitHub releases…</p>
+        <button id="downloadUpdate" class="update-button" type="button" hidden>Download update</button>
+        <p class="update-note">GitHub updates are detected automatically. Unpacked extensions still require replacing the folder and clicking Reload in the extensions page.</p>
+      </section>
       <div class="help"><strong>Shortcuts</strong><span>Alt + Shift + L: controls</span><span>Alt + Shift + O: hide/show</span></div>
     </main>
     <script src="popup.js"></script>

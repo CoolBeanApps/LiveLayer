@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "LiveLayer Sports Overlay",
-  "version": "0.8.0",
+  "version": "0.10.0",
+  "minimum_chrome_version": "114",
   "description": "Tab-specific, customizable ESPN and Kalshi widgets over webpage video.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -10,11 +11,16 @@
     "128": "icons/icon-128.png"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "scripting",
+    "alarms"
   ],
   "host_permissions": [
     "https://site.api.espn.com/*",
-    "https://external-api.kalshi.com/*"
+    "https://external-api.kalshi.com/*",
+    "https://kalshi.com/*",
+    "https://*.kalshi.com/*",
+    "https://api.github.com/*"
   ],
   "background": {
     "service_worker": "service-worker.js",
