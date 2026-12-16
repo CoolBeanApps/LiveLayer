@@ -2,8 +2,9 @@ name: Release LiveLayer
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -32,7 +33,14 @@ jobs:
           manifest.json service-worker.js content lib popup icons
           README.md PRIVACY.md INSTALL-FIRST.txt package.json
 
-      - name: Publish GitHub Release
+      - name: Publish or refresh GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" LiveLayer-Sports-Overlay.zip --generate-notes --title "LiveLayer ${GITHUB_REF_NAME}"
+        run: |
+          VERSION="$(node -p "require('./manifest.json').version")"
+          TAG="v${VERSION}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" LiveLayer-Sports-Overlay.zip --clobber
+          else
+            gh release create "${TAG}" LiveLayer-Sports-Overlay.zip --target "${GITHUB_SHA}" --generate-notes --title "LiveLayer ${TAG}"
+          fi

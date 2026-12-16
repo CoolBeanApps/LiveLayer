@@ -182,7 +182,7 @@ LiveLayer checks the public `CoolBeanApps/LiveLayer` GitHub Releases page once p
 
 An extension loaded through **Load unpacked** cannot silently replace its own files. Extract the downloaded ZIP over the previous extension folder, open `chrome://extensions` or `brave://extensions`, and choose **Reload**.
 
-The included `.github/workflows/release.yml` workflow tests tagged releases and publishes `LiveLayer-Sports-Overlay.zip`. See `GITHUB-SETUP.md` for the first repository push. Completely automatic Chrome installation requires Chrome Web Store distribution or a managed enterprise installation.
+The included `.github/workflows/release.yml` workflow tests every push to `main` and publishes or refreshes the matching `LiveLayer-Sports-Overlay.zip` release. Completely automatic Chrome installation requires Chrome Web Store distribution or a managed enterprise installation.
 
 ## Important limitations
 

@@ -6,14 +6,12 @@ The extension is configured to check public releases from:
 
 The repository must be public for token-free update checks. Do not place a GitHub token in the extension.
 
-## First push
+## Publishing an update
 
-1. Create the `CoolBeanApps/LiveLayer` repository.
-2. Push this folder to its default branch.
-3. Tag a tested release, for example `v0.10.0`.
-4. Push the tag.
+1. Increase the version in `manifest.json` and `package.json`.
+2. Push the tested source to the `main` branch.
 
-The included GitHub Actions workflow runs the tests, builds `LiveLayer-Sports-Overlay.zip`, and attaches it to a GitHub Release.
+The included GitHub Actions workflow runs the tests, builds `LiveLayer-Sports-Overlay.zip`, and creates or refreshes the matching GitHub Release automatically. It can also be run manually from the repository's Actions page.
 
 ## What the extension does
 
